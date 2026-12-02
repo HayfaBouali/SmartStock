@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SmartStock - Assistant de gestion de stock</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: system-ui, sans-serif; background: #f1f3f6; margin: 0;
+            display: flex; justify-content: center; }
+        .app { width: 100%; max-width: 760px; height: 100vh; display: flex; flex-direction: column;
+            background: #fff; box-shadow: 0 0 20px rgba(0,0,0,.08); }
+        header { padding: 16px 20px; background: #1f4e79; color: #fff; }
+        header h1 { margin: 0; font-size: 1.15rem; }
+        header p { margin: 4px 0 0; font-size: .85rem; opacity: .85; }
+        #messages { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+        .msg { max-width: 85%; padding: 10px 14px; border-radius: 14px; line-height: 1.45;
+            white-space: pre-wrap; word-wrap: break-word; }
+        .user { align-self: flex-end; background: #1f4e79; color: #fff; border-bottom-right-radius: 4px; }
+        .bot { align-self: flex-start; background: #e8ecf1; color: #1c1c1c; border-bottom-left-radius: 4px; }
+        .erreur { align-self: flex-start; background: #fde8e8; color: #9b1c1c; }
+        .suggestions { padding: 8px 16px 0; display: flex; flex-wrap: wrap; gap: 6px; }
+        .suggestions button { border: 1px solid #1f4e79; background: #fff; color: #1f4e79;
+            border-radius: 16px; padding: 5px 12px; font-size: .8rem; cursor: pointer; }
+        .suggestions button:hover { background: #1f4e79; color: #fff; }
+        .saisie { display: flex; gap: 8px; padding: 12px 16px 16px; }
+        .saisie input { flex: 1; padding: 11px 14px; border: 1px solid #c4cbd4; border-radius: 22px;
+            font-size: .95rem; outline: none; }
+        .saisie input:focus { border-color: #1f4e79; }
+        .saisie button { border: none; background: #1f4e79; color: #fff; padding: 0 20px;
+            border-radius: 22px; font-size: .95rem; cursor: pointer; }
+        .saisie button:disabled { opacity: .5; cursor: default; }
+    </style>
+</head>
+<body>
+<div class="app">
+    <header>
+        <h1>SmartStock</h1>
+        <p>Assistant de gestion de stock - posez vos questions en français</p>
+    </header>
+
+    <div id="messages">
+        <div class="msg bot">Bonjour ! Je peux consulter le stock, enregistrer des ventes, lister les produits en alerte et passer des commandes fournisseurs. Que souhaitez-vous faire ?</div>
+    </div>
+
+    <div class="suggestions" id="suggestions"></div>
+
+    <div class="saisie">
+        <input id="champ" type="text" placeholder="Écrivez votre message..." autocomplete="off">
+        <button id="envoyer">Envoyer</button>
+    </div>
+</div>
+
+<script>
+    const messages = document.getElementById('messages');
+    const champ = document.getElementById('champ');
+    const bouton = document.getElementById('envoyer');
+    const suggestions = document.getElementById('suggestions');
+
+    // Un identifiant par ouverture de la page = une conversation
+    const conversationId = (window.crypto && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : 'conv-' + Date.now();
+
+    const exemples = [
+        "Combien de souris sans fil reste-t-il ?",
+        "J'ai vendu 3 claviers réf. CLV-102.",
+        "Quels produits sont en rupture ? Commande-les.",
+        "Quelle est la valeur de mon stock ?"
+    ];
+    exemples.forEach(texte => {
+        const b = document.createElement('button');
+        b.textContent = texte;
+        b.onclick = () => { champ.value = texte; envoyer(); };
+        suggestions.appendChild(b);
+    });
+
+    function ajouter(classe, texte) {
+        const div = document.createElement('div');
+        div.className = 'msg ' + classe;
+        div.textContent = texte;
+        messages.appendChild(div);
+        messages.scrollTop = messages.scrollHeight;
+        return div;
+    }
+
+    async function envoyer() {
+        const texte = champ.value.trim();
+        if (!texte) return;
+        ajouter('user', texte);
+        champ.value = '';
+        bouton.disabled = true;
+        const attente = ajouter('bot', 'Réflexion en cours...');
+
+        try {
+            const res = await fetch('/api/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message: texte, conversationId: conversationId })
+            });
+            const data = await res.json();
+            attente.remove();
+            if (res.ok) ajouter('bot', data.reponse);
+            else ajouter('erreur', data.erreur || 'Erreur inconnue.');
+        } catch (e) {
+            attente.remove();
+            ajouter('erreur', 'Impossible de joindre le serveur : ' + e.message);
+        } finally {
+            bouton.disabled = false;
+            champ.focus();
+        }
+    }
+
+    bouton.onclick = envoyer;
+    champ.addEventListener('keydown', e => { if (e.key === 'Enter') envoyer(); });
+    champ.focus();
+</script>
+</body>
+</html>

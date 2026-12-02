@@ -1,0 +1,9 @@
+# Secrets
+.env
+*.env
+
+# IntelliJ et Maven
+.idea/
+*.iml
+target/
+HELP.md
